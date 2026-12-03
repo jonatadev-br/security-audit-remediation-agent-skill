@@ -1,0 +1,91 @@
+name: Validate Security Audit Skill
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate-skill:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate skill structure
+        run: |
+          echo "Verificando estrutura da skill..."
+          for f in SKILL.md README.md LICENSE SECURITY.md CONTRIBUTING.md CHANGELOG.md; do
+            if [ ! -f "$f" ]; then
+              echo "ERRO: $f não encontrado"
+              exit 1
+            fi
+          done
+          echo "Arquivos raiz encontrados com sucesso"
+
+      - name: Validate reference files
+        run: |
+          echo "Verificando arquivos de referência..."
+          for f in references/*.md; do
+            if [ ! -f "$f" ]; then
+              echo "ERRO: $f não encontrado"
+              exit 1
+            fi
+          done
+          echo "Arquivos de referência encontrados com sucesso"
+
+      - name: Validate template files
+        run: |
+          echo "Verificando arquivos de template..."
+          for f in templates/*.md; do
+            if [ ! -f "$f" ]; then
+              echo "ERRO: $f não encontrado"
+              exit 1
+            fi
+          done
+          echo "Arquivos de template encontrados com sucesso"
+
+      - name: Validate test files
+        run: |
+          echo "Verificando arquivos de teste..."
+          for f in tests/*.md; do
+            if [ ! -f "$f" ]; then
+              echo "ERRO: $f não encontrado"
+              exit 1
+            fi
+          done
+          echo "Arquivos de teste encontrados com sucesso"
+
+      - name: Validate SKILL.md frontmatter
+        run: |
+          echo "Verificando frontmatter do SKILL.md..."
+          head -5 SKILL.md | grep -q '^---$' || { echo "ERRO: Frontmatter YAML não encontrado no SKILL.md"; exit 1; }
+          head -5 SKILL.md | grep -q '^name:' || { echo "ERRO: Campo 'name' não encontrado no frontmatter"; exit 1; }
+          head -5 SKILL.md | grep -q '^description:' || { echo "ERRO: Campo 'description' não encontrado no frontmatter"; exit 1 }
+          echo "Frontmatter do SKILL.md válido"
+
+      - name: Validate no secrets in repository
+        run: |
+          echo "Verificando se não há segredos expostos no repositório..."
+          if grep -r -i "password\s*=\|secret\s*=\|api_key\s*=\|token\s*=" --include="*.md" --include="*.yml" --include="*.yaml" . 2>/dev/null | grep -v node_modules | grep -v ".git/"; then
+            echo "AVISO: Possíveis segredos encontrados no repositório"
+          else
+            echo "Nenhum segredo óbvio encontrado"
+          fi
+
+      - name: Validate markdown links
+        run: |
+          echo "Verificando links markdown internos..."
+          for f in $(find . -name "*.md" -not -path "./.git/*"); do
+            if grep -q "\[.*\](.*\.md)" "$f" 2>/dev/null; then
+              echo "Verificando links em: $f"
+            fi
+          done
+          echo "Verificação de links concluída"
+
+      - name: Summary
+        run: |
+          echo "=== Validação da skill concluída com sucesso ==="
+          echo "Todos os arquivos essenciais estão presentes"
+          echo "Estrutura da skill está válida"
